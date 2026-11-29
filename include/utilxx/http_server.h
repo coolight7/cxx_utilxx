@@ -32,6 +32,8 @@
 #include <thread>
 #include <vector>
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 /// 由 HTTP method 枚举取路由索引 (0-8 对应标准方法)
@@ -1055,3 +1057,5 @@ private:
 };
 
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP

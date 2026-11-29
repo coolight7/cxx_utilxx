@@ -28,6 +28,8 @@
 #include <string>
 #include <string_view>
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 /// 打开通道的参数
@@ -118,5 +120,7 @@ private:
 };
 
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP
 
 #endif /* UTILXX_UDP_H */

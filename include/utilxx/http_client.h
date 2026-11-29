@@ -29,6 +29,8 @@
 #include <optional>
 #include <string>
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 struct UTILXX_API HttpResponse {
@@ -473,3 +475,5 @@ public:
     );
 };
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP

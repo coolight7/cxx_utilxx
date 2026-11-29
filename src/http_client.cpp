@@ -874,7 +874,9 @@ asio::awaitable<std::shared_ptr<PooledConnection>>
             utilxx_base::AsioErrorCode addressEc;
             const auto       address = asio::ip::make_address(sni, addressEc);
             if (addressEc) {
-                ::SSL_set1_host(ssl, sni.c_str());
+                // OpenSSL 4.0 起 SSL_set1_host 已废弃: 参数层 API 效果相同
+                // (namelen = 0 表示按 C 字符串长度)
+                ::X509_VERIFY_PARAM_set1_host(::SSL_get0_param(ssl), sni.c_str(), 0);
             } else {
                 // IP 字面量: 证书里要有对应的 IP SAN (DNS 名校验对 IP 不适用)
                 ::X509_VERIFY_PARAM_set1_ip_asc(::SSL_get0_param(ssl), sni.c_str());

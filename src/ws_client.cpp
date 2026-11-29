@@ -510,7 +510,12 @@ asio::awaitable<std::expected<std::unique_ptr<WsClient>, std::string>> wsConnect
                     utilxx_base::AsioErrorCode addressEc;
                     const auto address = asio::ip::make_address(sni, addressEc);
                     if (addressEc) {
-                        ::SSL_set1_host(sslStream.native_handle(), sni.c_str());
+                        // OpenSSL 4.0 起 SSL_set1_host 已废弃 (同 http_client.cpp)
+                        ::X509_VERIFY_PARAM_set1_host(
+                            ::SSL_get0_param(sslStream.native_handle()),
+                            sni.c_str(),
+                            0
+                        );
                     } else {
                         ::X509_VERIFY_PARAM_set1_ip_asc(
                             ::SSL_get0_param(sslStream.native_handle()), sni.c_str());

@@ -3,6 +3,8 @@
 #include "utilxx_base/string_util.h"
 #include "utilxx/export.h"
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 class UTILXX_API HeaderMap {
@@ -28,3 +30,5 @@ public:
 };
 
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP

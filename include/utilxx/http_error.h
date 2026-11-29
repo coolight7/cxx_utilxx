@@ -10,6 +10,8 @@
 
 #include "utilxx/export.h"
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 /// 上游 API 返回 HTTP 429 (限流) 时抛出
@@ -33,3 +35,5 @@ private:
 };
 
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP

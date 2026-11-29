@@ -22,6 +22,8 @@
 #include <string_view>
 #include <vector>
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 struct UTILXX_API WsMessage {
@@ -127,3 +129,5 @@ UTILXX_API std::unique_ptr<WsClient> wrapAcceptedWs(
 );
 
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP

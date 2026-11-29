@@ -32,6 +32,8 @@
 #include <string>
 #include <string_view>
 
+UTILXX_DLL_IFACE_WARN_PUSH
+
 namespace utilxx {
 
 /// 一次连接 / 读写的参数
@@ -156,5 +158,7 @@ private:
 };
 
 } // namespace utilxx
+
+UTILXX_DLL_IFACE_WARN_POP
 
 #endif /* UTILXX_TCP_H */

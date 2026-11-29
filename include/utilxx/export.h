@@ -29,3 +29,28 @@
 #else
 #  define UTILXX_API
 #endif
+
+/// 临时关闭 MSVC 的 "导出类需要 dll 接口" 提示 (C4251 / C4275)
+///
+/// 公开类里有 `std::string` / 容器 / asio 句柄这类类型时, 只要类被标成 `dllexport`,
+/// MSVC 就要求这些成员类型也带 dll 接口, 于是必然报 C4251 (成员) 与 C4275 (基类)。
+/// 本库只保证 "同一编译器 + 同一 CRT (/MD) 构建的库与使用方可以混用", 这类成员
+/// 不构成问题, 所以在声明这些类的头文件里局部关闭。
+///
+/// 用法 (成对, 包住头文件里的声明部分):
+/// ```cpp
+/// UTILXX_DLL_IFACE_WARN_PUSH
+/// // ...导出的类/结构体...
+/// UTILXX_DLL_IFACE_WARN_POP
+/// ```
+///
+/// - `UTILXX_DLL_IFACE_WARN_PUSH`: 保存当前告警设置并关闭 C4251/C4275
+/// - `UTILXX_DLL_IFACE_WARN_POP` : 恢复调用方的告警设置
+#if defined(_MSC_VER)
+#  define UTILXX_DLL_IFACE_WARN_PUSH \
+      __pragma(warning(push)) __pragma(warning(disable : 4251 4275))
+#  define UTILXX_DLL_IFACE_WARN_POP __pragma(warning(pop))
+#else
+#  define UTILXX_DLL_IFACE_WARN_PUSH
+#  define UTILXX_DLL_IFACE_WARN_POP
+#endif
