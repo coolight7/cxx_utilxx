@@ -30,11 +30,11 @@
 #include <mutex>
 #include <vector>
 
-#ifndef _WIN32
+#if (!XX_IS_WIN_D)
 #include <unistd.h>
 #endif
 
-#ifdef _WIN32
+#if XX_IS_WIN_D
 #include <windows.h>
 #include <wincrypt.h>
 #endif
@@ -51,7 +51,7 @@ std::string osTextToUtf8(const std::string &text) {
 }
 
 /// 平台根证书: Windows 用系统 ROOT 证书库 (证书库随系统更新, 不需要随包带 bundle)
-#ifdef _WIN32
+#if XX_IS_WIN_D
 int loadSystemRoots(X509_STORE *store) {
   if (!store) {
     return 0;

@@ -45,7 +45,22 @@ else ()
   list(PREPEND CMAKE_FIND_LIBRARY_SUFFIXES .a)
 endif ()
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xx_platform_macros.cmake")
+# ===== 平台/编译器/架构宏 (XX_*_D): 只有一份, 在 cxx_utilxx_base 里 =====
+# 本库不再自留推导脚本, 按顺序找那一份:
+#   1. 调用方传入的 CXX_UTILXX_BASE_PLATFORM_MACROS (或 find_package 给的同名变量);
+#   2. 同仓并列的源码目录 (本 superbuild 与"几个仓库并列 clone"的布局都命中)。
+# 两者都没有时报错并提示传参 —— 不退回本地复制, 否则判定又会散成多份。
+if (NOT DEFINED CXX_UTILXX_BASE_PLATFORM_MACROS
+    AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../cxx_utilxx_base/cmake/xx_platform_macros.cmake")
+  set(CXX_UTILXX_BASE_PLATFORM_MACROS
+      "${CMAKE_CURRENT_SOURCE_DIR}/../cxx_utilxx_base/cmake/xx_platform_macros.cmake")
+endif ()
+if (NOT CXX_UTILXX_BASE_PLATFORM_MACROS OR NOT EXISTS "${CXX_UTILXX_BASE_PLATFORM_MACROS}")
+  message(FATAL_ERROR
+    "[cxx_utilxx] 找不到平台/编译器宏脚本: 传 "
+    "-DCXX_UTILXX_BASE_PLATFORM_MACROS=<cxx_utilxx_base>/cmake/xx_platform_macros.cmake")
+endif ()
+include("${CXX_UTILXX_BASE_PLATFORM_MACROS}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xx_rpath.cmake")
 
 option(CXX_UTILXX_ENABLE_HYPERSCAN "Use HyperScan for regex (std::regex if off)." OFF)
