@@ -357,7 +357,7 @@ std::string dnsCacheKey(std::string_view host, std::string_view port) {
     return key;
 }
 
-/// 取缓存条目 (不看有效期; 不做统计), 供"解析失败时后备"使用
+/// 取缓存条目 (不看有效期; 不做统计), 供"解析失败时兜底"使用
 std::optional<asio::ip::tcp::resolver::results_type> dnsCacheFind(const std::string& key) {
     std::lock_guard<std::mutex> lock(g_dnsCacheMtx);
     auto                        it = g_dnsCache.find(key);

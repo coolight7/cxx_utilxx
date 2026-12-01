@@ -71,10 +71,10 @@ public:
     using WsRequestHandler
         = std::function<asio::awaitable<void>(WsStream&, const Request&)>;
 
-    /// 后备处理器：路由没命中时调用（插件网络用它把请求交给插件自己回答）
+    /// 兜底处理器：路由没命中时调用（插件网络用它把请求交给插件自己回答）
     ///
     /// 参数：请求、响应、去 query 后的路径、对端地址（`1.2.3.4:5678`）。
-    /// 置了后备处理器就不会再回 404 / 405，响应由处理器自己填。
+    /// 置了兜底处理器就不会再回 404 / 405，响应由处理器自己填。
     using FallbackHandler = std::function<asio::awaitable<void>(
         Request&,
         Response&,
@@ -199,7 +199,7 @@ public:
     /// 清掉全部静态文件路由
     void clearFileRoutes();
 
-    /// 置后备处理器（未注册路由时的请求都给它）；传空函数对象 = 取消
+    /// 置兜底处理器（未注册路由时的请求都给它）；传空函数对象 = 取消
     void setFallbackHandler(FallbackHandler handler);
 
     /// 在指定 executor 上启动 accept 循环而不创建线程。
@@ -575,7 +575,7 @@ private:
         std::string               readErrorMsg;
         http::status              readErrorStatus = http::status::bad_request;
         size_t                    requestCount    = 0; // 连接级请求计数 (防永久占用)
-        // 对端地址（后备处理器要告诉调用方请求从哪来）
+        // 对端地址（兜底处理器要告诉调用方请求从哪来）
         std::string peerText;
         {
             utilxx_base::AsioErrorCode peerEc;
@@ -1049,7 +1049,7 @@ private:
 
     std::vector<FileRouteEntry> fileRoutes_;
 
-    /// 后备处理器（空 = 没置）
+    /// 兜底处理器（空 = 没置）
     std::shared_ptr<FallbackHandler> fallback_;
 
     /// 是否 startAsync 模式 (单 executor, 无 worker 线程)
