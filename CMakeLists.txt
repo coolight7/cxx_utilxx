@@ -118,6 +118,7 @@ set(_CXX_UTILXX_SOURCES
   src/net_hub.cpp
   src/net_hub_tls.cpp
   src/tcp.cpp
+  src/tls_roots.cpp
   src/udp.cpp
   src/ws_client.cpp
 )

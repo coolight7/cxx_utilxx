@@ -9,6 +9,7 @@
 #include <netinet/tcp.h>
 #endif
 
+#include "tls_roots.h"
 #include "utilxx_base/asio_error.h"
 #include "utilxx_base/exception.h"
 #include "utilxx/http_client.h"
@@ -1318,7 +1319,10 @@ asio::ssl::context& HttpClient::sharedSslCtx(bool verify) {
             );
             enableTlsAutoNegotiate(*ctx);
             ctx->set_verify_mode(asio::ssl::verify_peer);
-            ctx->set_default_verify_paths();
+            // 信任来源: OpenSSL 默认路径 + 平台根证书 (与 net_hub 的 TLS 上下文同一套规则)。
+            // Windows 上 OpenSSL 没有默认 CA 目录或 bundle, 只走默认路径时信任库为空,
+            // 所有 https 站点都会报 certificate verify failed。
+            detail::loadTrustStore(*ctx);
             verifiedCtx = std::move(ctx);
         });
         return *verifiedCtx;
