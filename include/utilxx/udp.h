@@ -42,6 +42,13 @@ struct UTILXX_API UdpConfig {
     bool broadcast = true;
     /// 允许同一端口被多个实例绑定（组播 / 多实例监听）
     bool reuseAddress = true;
+    /// 允许同一端口被多个实例绑定且都由系统分发（`SO_REUSEPORT`）
+    ///
+    /// macOS 上多进程绑定 5353 (mDNS) 靠它；Linux/Windows 上 `reuseAddress`
+    /// 已经够用，开启也不会出错（不支持的系统忽略）。
+    bool reusePort = false;
+    /// 组播 TTL（mDNS 要求 255；组播接收方会丢弃 TTL 对不上的报文）
+    uint8_t multicastTtl = 1;
     /// 一次 `recv` 的接收缓冲大小（默认 64 KiB，够 UDP 单包上限）
     size_t recvChunk = 64 * 1024;
     /// 单次发送的期限（`0` = 不限）

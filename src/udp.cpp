@@ -12,6 +12,10 @@
 #include <atomic>
 #include <optional>
 
+#if !XX_IS_WIN_D
+#include <sys/socket.h>
+#endif
+
 namespace utilxx {
 
 namespace {
@@ -67,6 +71,30 @@ std::expected<std::unique_ptr<UdpSocket>, std::string> UdpSocket::openSync(
     }
     if (config.reuseAddress) {
         socket.set_option(asio::socket_base::reuse_address(true), ec);
+    }
+    if (config.reusePort) {
+#if !XX_IS_WIN_D && defined(SO_REUSEPORT)
+        // `SO_REUSEPORT`: macOS 上多进程绑定 5353 需要它 (Linux 亦支持)
+        const int enable = 1;
+        if (::setsockopt(
+                socket.native_handle(),
+                SOL_SOCKET,
+                SO_REUSEPORT,
+                &enable,
+                sizeof(enable)
+            )
+            != 0) {
+            XX_LOGD("udp: SO_REUSEPORT not available");
+        }
+#endif
+    }
+    if (config.multicastTtl != 1) {
+        // mDNS 要求 255; 组播接收方会丢弃 TTL 不对的报文
+        AsioErrorCode ttlEc;
+        socket.set_option(asio::ip::multicast::hops(config.multicastTtl), ttlEc);
+        if (ttlEc) {
+            XX_LOGW("udp: set multicast ttl failed: {}", ttlEc.message());
+        }
     }
     if (config.broadcast) {
         socket.set_option(asio::socket_base::broadcast(true), ec);
