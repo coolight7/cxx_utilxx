@@ -3077,7 +3077,7 @@ struct UdpChannel : std::enable_shared_from_this<UdpChannel> {
   std::string owner;
   std::string id;
   std::string host; ///< 绑定地址
-  uint16_t port = 0; ///< 绑定端口（0 = 系统分配, 绑定后回填实际端口）
+  uint16_t port = 0; ///< 绑定端口（0 = 系统分配, 绑定后写回实际端口）
   /// 底层 socket 交给库（`utilxx::UdpSocket`）: 这里只管记账与事件
   std::unique_ptr<utilxx::UdpSocket> socket;
   std::set<std::string> groups;   ///< 已加入的组播组地址
