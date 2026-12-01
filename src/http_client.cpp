@@ -1263,26 +1263,18 @@ std::string HttpClient::resolveRedirectUrl(
 }
 
 const HeaderMap& HttpClient::defaultHeaders() {
-    // 默认头缓存: 内容只依赖当前产品标识 (产品名可在运行期经
-    // utilxx_base::setProductName 设置), 标识变化时重建一份新快照。
-    // 旧快照不释放 —— 其它线程可能仍持有它返回的引用; 产品名通常在启动时
-    // 设置一次, 因此最多重建一次。
-    static std::mutex           mutex;
-    static const HeaderMap*     cached = nullptr;
-    static std::string          cachedToken;
-    std::lock_guard<std::mutex> lock{mutex};
-    std::string                 token = utilxx_base::productToken();
-    if (cached == nullptr || token != cachedToken) {
-        auto* headers = new HeaderMap{};
-        // User-Agent 遵循 RFC 9110: product = token ["/" product-version],
-        // 用 `产品名/版本号` 标识本客户端身份, 便于服务端识别与统计
-        headers->set("User-Agent", token);
-        headers->set("Accept", "*/*");
-        headers->set("Accept-Language", "zh-CN,zh;q=0.9");
-        cached      = headers;
-        cachedToken = std::move(token);
-    }
-    return *cached;
+    // 默认头只依赖产品标识, 而产品名是编译期常量 (见 utilxx_base/version.h),
+    // 所以整份默认头只需构造一次: C++11 起函数内静态量的初始化是线程安全的
+    // (magic static), 不需要互斥量, 也没有"标识变了要换快照"的旧逻辑。
+    // 旧实现把快照 new 在堆上且从不释放 (为了应对运行期改产品名), 一并去掉
+    static const HeaderMap cached = [] {
+        HeaderMap headers;
+        headers.set("User-Agent", utilxx_base::productToken());
+        headers.set("Accept", "*/*");
+        headers.set("Accept-Language", "zh-CN,zh;q=0.9");
+        return headers;
+    }();
+    return cached;
 }
 
 void HttpClient::enableTlsAutoNegotiate(asio::ssl::context& ctx) {

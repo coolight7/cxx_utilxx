@@ -165,8 +165,8 @@ public:
         resolveRedirectUrl(std::string_view originalUrl, std::string_view location) noexcept;
 
     /// 默认请求头 (User-Agent / Accept / Accept-Language)
-    /// - User-Agent 取当前产品标识 (见 utilxx_base::setProductName / productToken)
-    /// - 返回的引用在进程内稳定; 产品名变化后会换成新的快照
+    /// - User-Agent 取当前产品标识 (编译期常量, 见 utilxx_base/version.h 与 productToken)
+    /// - 返回的引用在进程内稳定 (产品名不再可改, 默认头只构造一次)
     [[nodiscard]] static const HeaderMap& defaultHeaders();
 
     // -----------------------------------------------------------------------

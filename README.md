@@ -19,8 +19,9 @@
 - **禁止**依赖任何业务引擎 (图引擎/数据库等) 与主程序业务头文件
 - 与具体业务绑定的工具 (数据库封装、全局设置库、git 工作树等) 由主程序自行实现，
   本库不提供
-- 对外标识 (HTTP `Server` / `User-Agent`) 的产品名默认取库名，使用方经
-  `utilxx_base::setProductName` 换成自己的名字
+- 对外标识 (HTTP `Server` / `User-Agent`) 的产品名是**编译期常量**: 构建
+  `cxx_utilxx_base` 时由使用方声明 `-DXX_PRODUCT_NAME=<名字>` (未声明时配置期直接失败),
+  本库不再提供运行期设置入口 (旧 `utilxx_base::setProductName` 已删)
 
 ## 目录结构
 
