@@ -270,7 +270,7 @@ private:
                     co_return false;
                 }
                 // 不传 onRethrow: 取消类异常保持抛出 (调用方约定),
-                // 避免取消被吞掉后 SSE 流无法终止
+                // 避免取消被忽略后 SSE 流无法终止
             );
         }
 

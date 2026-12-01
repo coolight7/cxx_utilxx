@@ -58,7 +58,7 @@ inline constexpr int32_t ErrState      = -2; ///< 当前状态不允许 (网络�
 inline constexpr int32_t ErrJson       = -3; ///< 参数不是合法 JSON
 inline constexpr int32_t ErrNotFound   = -4; ///< 请求 / 连接 / 服务不存在
 inline constexpr int32_t ErrTimeout    = -5; ///< 等网络线程超时
-inline constexpr int32_t ErrPermission = -6; ///< 没有权限 (例如落盘路径越界)
+inline constexpr int32_t ErrPermission = -6; ///< 没有权限 (例如写入磁盘路径越界)
 inline constexpr int32_t ErrQueueFull  = -7; ///< 排队已满 (服务 / 连接 / 请求上限)
 inline constexpr int32_t ErrNoMemory   = -8; ///< 内存不足
 inline constexpr int32_t ErrInternal   = -99; ///< 实现内部错误
@@ -110,7 +110,7 @@ public:
   int32_t call(const std::string &owner, const std::string &op,
                const std::string &argsJson, std::string &outJson);
 
-  /// 属主私有数据根目录 (`http.download` 落盘到 `<dataDir>/<属主 id>/data/downloads/`)
+  /// 属主私有数据根目录 (`http.download` 写入到 `<dataDir>/<属主 id>/data/downloads/`)
   ///
   /// 要在 `start()` 之前设好; 不设时 `http.download` 返回 `no_data_dir`。
   void setDataDir(const std::string &dir);

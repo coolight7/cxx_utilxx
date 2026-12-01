@@ -108,7 +108,7 @@ asio::awaitable<void> runSseOpWithTimeout(
             // 先清标记再取消: 已经排队但还没执行的回调会直接返回, 不再关连接
             running.store(false, std::memory_order_release);
             // 本 asio 版本的 timer::cancel() 只有无参形式 (可能抛异常),
-            // 析构函数中不允许抛出, 因此吞掉
+            // 析构函数中不允许抛出, 因此忽略
             try {
                 timer.cancel();
             } catch (...) {
@@ -173,7 +173,7 @@ asio::awaitable<void> runSseOpWithTimeout(
 /// "timeout: 已中止 I/O 操作" —— 看不出是连接、TLS 还是读响应, 也看不出对应哪个地址。
 /// 这里补上阶段、地址与耗时, 日志与错误文本都能直接定位。
 ///
-/// - `operation_aborted` = 我们自己的计时器到点, 文本写成 `... timeout after N ms`
+/// - `operation_aborted` = 本项目自己的计时器到点, 文本写成 `... timeout after N ms`
 /// - 其余错误 (连接被拒、TLS 握手失败等) 原样保留在尾部
 template<typename Op>
 asio::awaitable<void> runConnectStage(
@@ -2053,7 +2053,7 @@ asio::awaitable<std::expected<DownloadResult, std::string>> HttpClient::download
                             headers.set(field.name_string(), field.value());
                         }
                         if (status / 100 != 2) {
-                            // 非 2xx: 读一小段正文当错误说明 (不落盘)
+                            // 非 2xx: 读一小段正文当错误说明 (不写入磁盘)
                             std::string  errBody;
                             std::array<char, 2048> small{};
                             while (!parser.is_done() && errBody.size() < sizeof(small)) {

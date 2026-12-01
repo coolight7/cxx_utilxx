@@ -827,7 +827,7 @@ struct NetHub::Impl : std::enable_shared_from_this<NetHub::Impl> {
   std::atomic<bool> running{false};
   std::atomic<int64_t> nextRequestId{1};
   std::atomic<int64_t> nextConnSeq{1};
-  /// 属主私有数据根目录 (http.download 落盘用; 在 start() 之前设)
+  /// 属主私有数据根目录 (http.download 写入磁盘用; 在 start() 之前设)
   std::string dataDir;
 
   /// 一个服务 (HTTP / TCP / WS)
@@ -1586,7 +1586,7 @@ bool NetHub::Impl::buildStaticRoute(
     route->fileName = fileNameArg.empty() ? fileNameOfPath(file) : fileNameArg;
   } else {
     if (static_cast<int64_t>(bytes.size()) > kMaxStaticBytes) {
-      err = "内容过大 (上限 8 MiB), 大内容请先落盘再用 file";
+      err = "内容过大 (上限 8 MiB), 大内容请先写入文件再用 file";
       return false;
     }
     route->bytes = std::move(bytes);
@@ -2207,7 +2207,7 @@ struct HttpRequestTask : std::enable_shared_from_this<HttpRequestTask> {
   /// 正文形态：空 = 原样；`markdown` = HTML 转 Markdown（结果 `body` 就是 Markdown）
   std::string format;
 
-  /// download: 落盘位置（目录由 startHttpRequest 准备好）
+  /// download: 写入磁盘位置（目录由 startHttpRequest 准备好）
   std::string downloadDir;
   std::string downloadFileName;
   std::string downloadPath;
@@ -2585,7 +2585,7 @@ bool NetHub::Impl::startHttpRequest(const std::string &owner,
     const std::string responseType = args.value("responseType", std::string{"text"});
     client->wantBase64 = responseType == "bytes";
   } else if (client->mode == HttpMode::Download) {
-    // 下载只做 GET 落盘 (与 `http.download` 的参数/行为一致)
+    // 下载只做 GET 写入磁盘 (与 `http.download` 的参数/行为一致)
     if (client->method != "GET") {
       out = errorJson("invalid_argument", "下载只支持 GET");
       return false;
@@ -3125,7 +3125,7 @@ asio::awaitable<void> UdpChannel::readLoop() {
       co_return;
     }
     if (!got) {
-      // 收包出错不关通道: 继续收（最常见的是 Windows 上对方端口不可达的 ICMP 回执）
+      // 收包出错不关通道: 继续收（最常见的是 Windows 上对方端口不可达的 ICMP 应答）
       if (!socket->isOpen()) {
         co_return;
       }
