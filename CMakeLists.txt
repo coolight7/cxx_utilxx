@@ -86,6 +86,30 @@ find_package(html2md REQUIRED)
 # 依赖库本体 (config 内含 find_dependency 链, 但条件依赖目标须已由上方查找就绪)
 find_package(cxx_utilxx_base REQUIRED)
 
+# ===== 对外标识 (编译期常量): 与 cxx_utilxx_base 同一套值 =====
+# 本库也直接用到产品标识 (HTTP 服务端 Server 头 / HTTP·WS 客户端 User-Agent):
+# 名字与版本号由 cxx_utilxx_base 在构建时声明, 并经它的导出目标 (PUBLIC 编译定义)
+# 传进来。这里把同样两个变量声明为必需项并与它核对 —— 同一进程里的标识必须一致。
+set(XX_PRODUCT_NAME "" CACHE STRING "对外标识的产品名; 必须与 cxx_utilxx_base 一致")
+set(XX_VERSION_STRING "" CACHE STRING "发布版本号; 必须与 cxx_utilxx_base 一致")
+if (XX_PRODUCT_NAME STREQUAL "" OR XX_VERSION_STRING STREQUAL "")
+  message(FATAL_ERROR
+    "[cxx_utilxx] 必须声明对外标识: -DXX_PRODUCT_NAME=<名字> -DXX_VERSION_STRING=<版本号>\n"
+    "  两者与 cxx_utilxx_base 构建时的取值必须完全一致 (同一进程只应有一份标识)")
+endif ()
+if (DEFINED cxx_utilxx_base_PRODUCT_NAME
+    AND NOT "${XX_PRODUCT_NAME}" STREQUAL "${cxx_utilxx_base_PRODUCT_NAME}")
+  message(FATAL_ERROR
+    "[cxx_utilxx] XX_PRODUCT_NAME='${XX_PRODUCT_NAME}' 与 cxx_utilxx_base 的 "
+    "'${cxx_utilxx_base_PRODUCT_NAME}' 不一致: 两者必须相同")
+endif ()
+if (DEFINED cxx_utilxx_base_VERSION_STRING
+    AND NOT "${XX_VERSION_STRING}" STREQUAL "${cxx_utilxx_base_VERSION_STRING}")
+  message(FATAL_ERROR
+    "[cxx_utilxx] XX_VERSION_STRING='${XX_VERSION_STRING}' 与 cxx_utilxx_base 的 "
+    "'${cxx_utilxx_base_VERSION_STRING}' 不一致: 两者必须相同")
+endif ()
+
 set(_CXX_UTILXX_SOURCES
   src/crypto.cpp
   src/http_client.cpp
