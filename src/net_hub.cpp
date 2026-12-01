@@ -279,20 +279,18 @@ std::string hexEncode(const unsigned char *data, size_t size) {
 
 std::vector<unsigned char> randomBytes(size_t count) {
   std::vector<unsigned char> bytes(count);
-  static std::mutex rngMutex;
-  static std::mt19937_64 rng{[] {
+  // 每个线程一份引擎: mt19937_64 不是线程安全的, 而本函数会被多个 NetHub 实例的
+  // 网络线程同时调用 (进程内可以有多个 hub) —— 用 thread_local 各持一份,
+  // 既不需要互斥量, 也不会在"两个 hub 同时握手"时撞同一份状态
+  static thread_local std::mt19937_64 rng{[] {
     std::random_device rd;
     std::seed_seq seq{rd(), rd(), rd(), rd(), rd(), rd(), rd(), rd()};
-    std::mt19937_64 engine{seq};
-    return engine;
+    return std::mt19937_64{seq};
   }()};
-  {
-    std::lock_guard lock{rngMutex};
-    for (size_t i = 0; i < count; i += 8) {
-      const uint64_t value = rng();
-      for (size_t b = 0; b < 8 && i + b < count; ++b) {
-        bytes[i + b] = static_cast<unsigned char>((value >> (8 * b)) & 0xFF);
-      }
+  for (size_t i = 0; i < count; i += 8) {
+    const uint64_t value = rng();
+    for (size_t b = 0; b < 8 && i + b < count; ++b) {
+      bytes[i + b] = static_cast<unsigned char>((value >> (8 * b)) & 0xFF);
     }
   }
   return bytes;
