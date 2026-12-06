@@ -176,12 +176,16 @@ asio::awaitable<void> runSseOpWithTimeout(
 ///
 /// - `operation_aborted` = 本项目自己的计时器到点, 文本写成 `... timeout after N ms`
 /// - 其余错误 (连接被拒、TLS 握手失败等) 原样保留在尾部
+///
+/// `logFailure` 由 `RequestConfig::logConnectFailure` 传入: 后台探测这类调用把
+/// "连不上"当正常结果, 只要调试日志, 不占告警位置。
 template<typename Op>
 asio::awaitable<void> runConnectStage(
     std::string_view                      stage,
     const std::string&                    hostPort,
     std::chrono::steady_clock::time_point startedAt,
     std::size_t                           endpointCount,
+    bool                                  logFailure,
     Op&&                                  op
 ) {
     try {
@@ -192,15 +196,20 @@ asio::awaitable<void> runConnectStage(
         )
                                  .count();
         const bool timedOut = e.code() == asio::error::operation_aborted;
-        XX_LOGW(
-            "[http] {} {} after {} ms (stage={} host={} endpoints={}): {}",
-            stage,
-            timedOut ? "timeout" : "failed",
-            elapsed,
-            stage,
-            hostPort,
-            endpointCount,
-            e.what()
+        // 级别按调用方要求选: 探测类请求的失败不需要占告警位置
+        utilxx_base::xxLogPrint(
+            logFailure ? utilxx_base::LogLevel::Warn : utilxx_base::LogLevel::Debug,
+            XX_LOG_MODULE,
+            fmt::format(
+                "[http] {} {} after {} ms (stage={} host={} endpoints={}): {}",
+                stage,
+                timedOut ? "timeout" : "failed",
+                elapsed,
+                stage,
+                hostPort,
+                endpointCount,
+                e.what()
+            )
         );
         throw std::runtime_error(fmt::format(
             "{} {} after {} ms (stage={} host={} endpoints={}) | {}",
@@ -888,6 +897,7 @@ asio::awaitable<std::shared_ptr<PooledConnection>>
             hostPort,
             connectStarted,
             endpoints.size(),
+            config.logConnectFailure,
             [&]() -> asio::awaitable<void> {
                 co_await asio::async_connect(
                     stream.lowest_layer(),
@@ -904,6 +914,7 @@ asio::awaitable<std::shared_ptr<PooledConnection>>
             hostPort,
             connectStarted,
             endpoints.size(),
+            config.logConnectFailure,
             [&]() -> asio::awaitable<void> {
                 co_await stream.async_handshake(
                     asio::ssl::stream_base::client,
@@ -918,6 +929,7 @@ asio::awaitable<std::shared_ptr<PooledConnection>>
             hostPort,
             connectStarted,
             endpoints.size(),
+            config.logConnectFailure,
             [&]() -> asio::awaitable<void> {
                 co_await asio::async_connect(
                     stream,

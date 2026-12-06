@@ -130,6 +130,12 @@ struct RequestConfig {
     /// 覆盖 SNI 与主机名校验用的名字（为空 = 用 URL 里的主机名）
     std::string sslServerName;
 
+    /// 建连（TCP / TLS）失败时是否输出告警日志（默认 true）
+    ///
+    /// 后台存活探测这类调用把"连不上"当正常结果，设 false 可以只留一条调试日志，
+    /// 免得对端退出后每次探测都刷一条 WARN；错误本身仍由返回值交给调用方处理。
+    bool logConnectFailure = true;
+
     /// 流式请求（SSE）的收尾宽限: 应用层在回调里返回 true 表示“流已结束”之后,
     /// HTTP 层继续读到响应正文的结束标记（chunked 的 0 长度块）的最长时间, 读完
     /// 才能把连接还回连接池复用; 读不到就关连接。
