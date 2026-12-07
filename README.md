@@ -70,7 +70,7 @@ auto resp = co_await utilxx::HttpClient::postAsync(url, body, "application/json"
 auto json = resp.bodyJson();          // std::optional<utilxx_base::Json>
 ```
 
-## 关停与关闭语义（实测过、容易踩的）
+## 关停与关闭语义（实测过、容易出问题的）
 
 - `HttpServer::stop()` 除了关监听端口，还会关掉已建立的连接。只关 acceptor 的话，客户端
   复用的 keep-alive 连接会接着发请求，服务看起来“停不掉”。连接表用 weak_ptr，协程自己结束时

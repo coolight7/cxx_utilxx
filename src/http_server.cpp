@@ -333,7 +333,7 @@ void HttpServer::startAsync(asio::any_io_executor executor) {
 
 void HttpServer::trackConnection(const std::shared_ptr<boost::beast::tcp_stream>& stream) {
     std::lock_guard<std::mutex> lock{connMutex_};
-    // 顺手清掉已经结束的项: 连接表只会随 accept 增长，不清理会一直变大
+    // 同时清掉已经结束的项: 连接表只会随 accept 增长，不清理会一直变大
     trackedConns_.erase(
         std::remove_if(
             trackedConns_.begin(),

@@ -189,7 +189,7 @@ public:
     /// - `contentType` 为空时按扩展名猜（猜不到给 `application/octet-stream`）；
     /// - 响应一律 `Connection: close`：大文件传输中途可能被客户端断开，不复用连接更干净。
     ///
-    /// 用处：把播放器打不开的东西变成普通 `http://` 地址（远程数据 / 私有协议 / 转码产物）。
+    /// 用处：把播放器打不开的地址变成普通 `http://` 地址（远程数据 / 私有协议 / 转码产物）。
     void enableFileRoute(
         std::string_view path,
         std::string_view filePath,
@@ -528,7 +528,7 @@ private:
                 fmt::format("bytes {}-{}/{}", offset, offset + length - 1, total)
             );
         }
-        // 大文件传一半客户端跑了很常见: 不复用连接, 免得下次请求解析错位
+        // 大文件传一半客户端跑了很常见: 不复用连接, 以免下次请求解析错位
         header.set(http::field::connection, "close");
         header.keep_alive(false);
 
