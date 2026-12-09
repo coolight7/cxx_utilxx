@@ -5,6 +5,7 @@
 #include "utilxx_base/asio_error.h"
 #include "utilxx_base/async_mutex.h"
 #include "utilxx_base/log.h"
+#include "utilxx_base/string_util.h"
 
 #include "asio/cancel_after.hpp"
 #include "asio/co_spawn.hpp"
@@ -113,8 +114,11 @@ asio::awaitable<std::expected<void, std::string>> TcpConnection::send(std::strin
     }
     if (ec) {
         // 写失败意味着连接已经不可用: 标记关闭, 让挂起的读也尽快返回
+        // 错误文本来自操作系统 (Windows 中文系统是 GBK), 交回调用方前先转成 UTF-8
         impl->closed.store(true, std::memory_order_release);
-        co_return std::unexpected(ec.message());
+        std::string reason = ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        co_return std::unexpected(std::move(reason));
     }
     impl->sentBytes.fetch_add(data.size(), std::memory_order_relaxed);
     co_return std::expected<void, std::string>{};
@@ -151,7 +155,9 @@ asio::awaitable<std::expected<TcpRead, std::string>> TcpConnection::recv() {
             impl->closed.store(true, std::memory_order_release);
             co_return TcpRead{.eof = true, .data = {}};
         }
-        co_return std::unexpected(ec.message());
+        std::string reason = ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        co_return std::unexpected(std::move(reason));
     }
     buf.resize(n);
     impl->receivedBytes.fetch_add(n, std::memory_order_relaxed);
@@ -227,7 +233,9 @@ asio::awaitable<std::expected<std::unique_ptr<TcpConnection>, std::string>>
             config.connectTimeout
         );
     } catch (const std::exception& e) {
-        co_return std::unexpected(std::string{e.what()});
+        std::string reason{e.what()};
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        co_return std::unexpected(std::move(reason));
     }
     asio::ip::tcp::socket socket(executor);
     co_await asio::async_connect(
@@ -241,7 +249,9 @@ asio::awaitable<std::expected<std::unique_ptr<TcpConnection>, std::string>>
     if (ec) {
         AsioErrorCode ignored;
         socket.close(ignored);
-        co_return std::unexpected(ec.message());
+        std::string reason = ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        co_return std::unexpected(std::move(reason));
     }
     AsioErrorCode optEc;
     socket.set_option(asio::ip::tcp::no_delay(true), optEc);
@@ -326,7 +336,9 @@ asio::awaitable<void> acceptLoop(std::shared_ptr<TcpServer::Impl> impl) {
             if (ec == asio::error::operation_aborted) {
                 break;
             }
-            XX_LOGW("[tcp] accept 失败: {}", ec.message());
+            std::string reason = ec.message();
+            utilxx_base::autoConvertToUtf8WithFix(reason);
+            XX_LOGW("[tcp] accept 失败: {}", reason);
             continue;
         }
         if (impl->handler == nullptr) {
@@ -356,7 +368,9 @@ asio::awaitable<void> acceptLoop(std::shared_ptr<TcpServer::Impl> impl) {
                 try {
                     co_await keep->handler(conn);
                 } catch (const std::exception& e) {
-                    XX_LOGW("[tcp] 连接处理异常: {}", e.what());
+                    std::string reason{e.what()};
+                    utilxx_base::autoConvertToUtf8WithFix(reason);
+                    XX_LOGW("[tcp] 连接处理异常: {}", reason);
                 } catch (...) {
                     XX_LOGW("[tcp] 连接处理未知异常");
                 }
@@ -395,21 +409,29 @@ std::expected<void, std::string> TcpServer::startAsync(asio::any_io_executor exe
     AsioErrorCode ec;
     auto          address = asio::ip::make_address(impl_->config.address, ec);
     if (ec) {
-        return std::unexpected("invalid listen address: " + ec.message());
+        std::string reason = "invalid listen address: " + ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        return std::unexpected(std::move(reason));
     }
     impl_->acceptor = asio::ip::tcp::acceptor(impl_->executor);
     impl_->acceptor->open(asio::ip::tcp::v4(), ec);
     if (ec) {
-        return std::unexpected(ec.message());
+        std::string reason = ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        return std::unexpected(std::move(reason));
     }
     impl_->acceptor->set_option(asio::socket_base::reuse_address(true), ec);
     impl_->acceptor->bind(asio::ip::tcp::endpoint(address, impl_->config.port), ec);
     if (ec) {
-        return std::unexpected(ec.message());
+        std::string reason = ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        return std::unexpected(std::move(reason));
     }
     impl_->acceptor->listen(impl_->config.backlog, ec);
     if (ec) {
-        return std::unexpected(ec.message());
+        std::string reason = ec.message();
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        return std::unexpected(std::move(reason));
     }
     AsioErrorCode epEc;
     const auto    ep = impl_->acceptor->local_endpoint(epEc);

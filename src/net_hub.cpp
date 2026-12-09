@@ -102,13 +102,6 @@ Json parseJsonSafe(std::string_view text, bool *ok = nullptr) {
   }
 }
 
-/// 把一段可能来自操作系统的文本转成 UTF-8 (系统错误文本是本机编码, 直接当 UTF-8 用会乱码)
-std::string osTextToUtf8(const std::string &text) {
-  std::string out = text;
-  utilxx_base::autoConvertToUtf8(out);
-  return out;
-}
-
 /* ==================== 上限 (改大之前先想清楚内存) ==================== */
 
 /// 单条连接一次读的字节数
@@ -261,9 +254,11 @@ std::string toSafeText(std::string_view text) {
   return out;
 }
 
-/// 错误码 → 可读原因（系统给的文本是本机编码，按 UTF-8 转一次，见上面的 osTextToUtf8）
+/// 错误码 → 可读原因（系统给的文本是本机编码，按 UTF-8 转一次，见 autoConvertToUtf8WithFix）
 std::string errorTextOf(const AsioErrorCode &ec) {
-  return osTextToUtf8(ec.message());
+  std::string out = ec.message();
+  utilxx_base::autoConvertToUtf8WithFix(out);
+  return out;
 }
 
 std::string hexEncode(const unsigned char *data, size_t size) {
@@ -923,7 +918,9 @@ struct NetHub::Impl : std::enable_shared_from_this<NetHub::Impl> {
       try {
         fn();
       } catch (const std::exception &e) {
-        XX_LOGW("[utilxx] 网络线程任务异常: {}", e.what());
+        std::string reason{e.what()};
+        utilxx_base::autoConvertToUtf8WithFix(reason);
+        XX_LOGW("[utilxx] 网络线程任务异常: {}", reason);
       }
       slot->set();
     });
@@ -1861,7 +1858,8 @@ bool NetHub::Impl::listenHttpServer(const std::shared_ptr<Server> &server,
   try {
     http->startAsync(io.get_executor());
   } catch (const std::exception &e) {
-    err = osTextToUtf8(e.what());
+    err = e.what();
+    utilxx_base::autoConvertToUtf8WithFix(err);
     return false;
   }
   server->http = http;
@@ -2356,6 +2354,7 @@ struct HttpRequestTask : std::enable_shared_from_this<HttpRequestTask> {
       std::rethrow_exception(error);
     } catch (const std::exception &e) {
       message = e.what();
+      utilxx_base::autoConvertToUtf8WithFix(message);
     } catch (...) {
     }
     fail("read_failed", message);
@@ -2685,7 +2684,9 @@ void TcpStream::connectTo(std::string host, uint16_t port, int32_t timeoutMs) {
           connected = co_await utilxx::TcpConnection::connect(executor, host,
                                                               port, config);
         } catch (const std::exception &e) {
-          connected = std::unexpected{std::string{e.what()}};
+          std::string reason{e.what()};
+          utilxx_base::autoConvertToUtf8WithFix(reason);
+          connected = std::unexpected{std::move(reason)};
         } catch (...) {
           connected = std::unexpected{std::string{"connect failed"}};
         }
@@ -2905,7 +2906,9 @@ void WsStream::startClient() {
           connected =
               co_await utilxx::wsConnect(executor, targetUrl, headers, config);
         } catch (const std::exception &e) {
-          connected = std::unexpected{std::string{e.what()}};
+          std::string reason{e.what()};
+          utilxx_base::autoConvertToUtf8WithFix(reason);
+          connected = std::unexpected{std::move(reason)};
         } catch (...) {
           connected = std::unexpected{std::string{"connect failed"}};
         }
@@ -2999,7 +3002,8 @@ bool NetHub::Impl::listenWsServer(const std::shared_ptr<Server> &server,
   try {
     http->startAsync(io.get_executor());
   } catch (const std::exception &e) {
-    err = osTextToUtf8(e.what());
+    err = e.what();
+    utilxx_base::autoConvertToUtf8WithFix(err);
     return false;
   }
   server->http = http;
@@ -3107,8 +3111,10 @@ void UdpChannel::startRead() {
         try {
           std::rethrow_exception(ep);
         } catch (const std::exception &e) {
+          std::string reason{e.what()};
+          utilxx_base::autoConvertToUtf8WithFix(reason);
           XX_LOGW("[utilxx] 属主 `{}` 的 UDP 通道 `{}` 收包循环退出: {}",
-                  self->owner, self->id, e.what());
+                  self->owner, self->id, reason);
         } catch (...) {
           XX_LOGW("[utilxx] 属主 `{}` 的 UDP 通道 `{}` 收包循环异常退出",
                   self->owner, self->id);
@@ -4248,7 +4254,9 @@ void NetHub::Impl::startThread() {
     try {
       self->io.run();
     } catch (const std::exception &e) {
-      XX_LOGE("[utilxx] 属主网络线程退出: {}", e.what());
+      std::string reason{e.what()};
+      utilxx_base::autoConvertToUtf8WithFix(reason);
+      XX_LOGE("[utilxx] 属主网络线程退出: {}", reason);
     }
   });
   XX_LOGI("[utilxx] 属主网络线程已启动");

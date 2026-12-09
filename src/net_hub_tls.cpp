@@ -36,13 +36,6 @@ namespace utilxx {
 
 namespace {
 
-/// 把一段可能来自操作系统的文本转成 UTF-8 (TLS 错误文本来自 OpenSSL / 系统, 可能不是 UTF-8)
-std::string osTextToUtf8(const std::string &text) {
-  std::string out = text;
-  utilxx_base::autoConvertToUtf8(out);
-  return out;
-}
-
 /// 把 PEM 文本里的证书逐张加进信任库
 bool addPemToStore(X509_STORE *store, const std::string &pem,
                    std::string &error) {
@@ -187,7 +180,9 @@ void NetStream::describeHandshakeFailure(const AsioErrorCode &ec) {
     return;
   }
   tlsErrorCode_ = "tls_handshake_failed";
-  tlsErrorMessage_ = osTextToUtf8(ec.message());
+  std::string reason = ec.message();
+  utilxx_base::autoConvertToUtf8WithFix(reason);
+  tlsErrorMessage_ = std::move(reason);
 }
 
 void NetStream::close() {

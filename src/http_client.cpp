@@ -196,6 +196,10 @@ asio::awaitable<void> runConnectStage(
         )
                                  .count();
         const bool timedOut = e.code() == asio::error::operation_aborted;
+        // 系统错误文本是本机编码 (Windows 中文系统是 GBK), 先转成 UTF-8;
+        // 日志和上层错误文本都直接用这份文本, 否则两边都是乱码
+        std::string reason{e.what()};
+        utilxx_base::autoConvertToUtf8WithFix(reason);
         // 级别按调用方要求选: 探测类请求的失败不需要占告警位置
         utilxx_base::xxLogPrint(
             logFailure ? utilxx_base::LogLevel::Warn : utilxx_base::LogLevel::Debug,
@@ -208,7 +212,7 @@ asio::awaitable<void> runConnectStage(
                 stage,
                 hostPort,
                 endpointCount,
-                e.what()
+                reason
             )
         );
         throw std::runtime_error(fmt::format(
@@ -219,7 +223,7 @@ asio::awaitable<void> runConnectStage(
             stage,
             hostPort,
             endpointCount,
-            e.what()
+            reason
         ));
     }
 }
@@ -986,10 +990,12 @@ asio::awaitable<asio::ip::tcp::resolver::results_type> HttpClient::asyncResolveW
         }
         if (auto stale = dnsCacheFind(key)) {
             ++g_dnsCacheStale;
+            std::string reason{e.what()};
+            utilxx_base::autoConvertToUtf8WithFix(reason);
             XX_LOGW(
                 "HttpClient DNS resolve failed for {} ({}), reusing last known addresses",
                 key,
-                e.what()
+                reason
             );
             co_return *stale;
         }
@@ -998,11 +1004,13 @@ asio::awaitable<asio::ip::tcp::resolver::results_type> HttpClient::asyncResolveW
         // 解析超时 (DNS 黑洞): 有上次成功的地址就先用着, 让请求继续尝试建连
         if (auto stale = dnsCacheFind(key)) {
             ++g_dnsCacheStale;
+            std::string reason{e.what()};
+            utilxx_base::autoConvertToUtf8WithFix(reason);
             XX_LOGW(
                 "HttpClient DNS resolve timeout for {} after {} ms ({}), reusing last known addresses",
                 key,
                 connectTimeout.count(),
-                e.what()
+                reason
             );
             co_return *stale;
         }
@@ -2035,7 +2043,9 @@ asio::awaitable<std::expected<DownloadResult, std::string>> HttpClient::download
         try {
             conn = co_await createConnection(poolKey, config);
         } catch (const std::exception& e) {
-            co_return std::unexpected{std::string{e.what()}};
+            std::string reason{e.what()};
+            utilxx_base::autoConvertToUtf8WithFix(reason);
+            co_return std::unexpected{std::move(reason)};
         }
         const auto sendTimeout = config.sendTimeout.value_or(calcTimeoutBySize(0));
 
