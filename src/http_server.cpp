@@ -173,7 +173,7 @@ void HttpServer::start() {
 
     using tcp = asio::ip::tcp;
 
-    // Create workers (each has its own io_context — zero-lock isolation)
+    // 创建工作线程 (每个线程有自己的 io_context —— 不需要锁)
     unsigned threadCount = config_.ioThreads;
     if (threadCount == 0) {
         threadCount = std::thread::hardware_concurrency();
@@ -191,7 +191,7 @@ void HttpServer::start() {
 
     auto& mainCtx = workers_[0]->ioCtx;
 
-    // Acceptor — runs on the first worker's io_context
+    // 监听器 —— 跑在第一个工作线程的 io_context 上
     auto const    address = resolveBindAddress(config_.address);
     tcp::endpoint endpoint(address, config_.port);
     acceptor_ = std::make_unique<tcp::acceptor>(mainCtx);
@@ -200,19 +200,19 @@ void HttpServer::start() {
     acceptor_->bind(endpoint);
     acceptor_->listen(asio::socket_base::max_listen_connections);
 
-    // Spawn listener coroutine on first worker's io_context
+    // 在第一个工作线程的 io_context 上启动监听协程
     asio::co_spawn(mainCtx, acceptLoop(), asio::detached);
 
     XX_OUT("[server] Listening on {}:{}", config_.address, port());
 
-    // Start worker threads — each runs its own io_context
+    // 启动工作线程 —— 每个线程跑自己的 io_context
     for (unsigned i = 0; i < threadCount; ++i) {
         workers_[i]->thread = std::thread([this, i]() {
             workers_[i]->ioCtx.run();
         });
     }
 
-    // Block until all threads finish
+    // 等所有线程结束
     for (auto& w : workers_) {
         if (w->thread.joinable()) {
             w->thread.join();
@@ -233,18 +233,18 @@ void HttpServer::stop() {
     // 已建立的连接也要关：客户端会复用同一条 socket，只关 acceptor 的话
     // 正在等下一个请求的会话还能继续回答（服务“停不掉”）
     closeTrackedConnections();
-    // Release work guards so io_context::run() can return
+    // 释放工作守卫, 让 io_context::run() 可以返回
     for (auto& w : workers_) {
         if (w->workGuard) {
             w->workGuard->reset();
         }
     }
-    // Stop all worker io_contexts — pending async operations are canceled,
-    // serve() loops catch operation_aborted and exit cleanly.
+    // 停掉全部工作线程的 io_context —— 未完成的异步操作被取消,
+    // serve() 循环捕获 operation_aborted 后正常退出。
     for (auto& w : workers_) {
         w->ioCtx.stop();
     }
-    // Wait for all active connections to drain (coroutines finishing cleanup)
+    // 等所有活动连接收尾 (协程完成清理)
     for (int i = 0; i < 500 && activeConnections_.load(std::memory_order_relaxed) > 0; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }

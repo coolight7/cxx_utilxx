@@ -338,7 +338,7 @@ asio::awaitable<void> acceptLoop(std::shared_ptr<TcpServer::Impl> impl) {
             }
             std::string reason = ec.message();
             utilxx_base::autoConvertToUtf8WithFix(reason);
-            XX_LOGW("[tcp] accept 失败: {}", reason);
+            XX_LOGW("[tcp] accept failed: {}", reason);
             continue;
         }
         if (impl->handler == nullptr) {
@@ -348,7 +348,7 @@ asio::awaitable<void> acceptLoop(std::shared_ptr<TcpServer::Impl> impl) {
         }
         if (impl->active.load(std::memory_order_relaxed) >= impl->config.maxConnections) {
             // 到上限就不建对象: 直接关掉这条, 由客户端决定是否重试
-            XX_LOGW("[tcp] 连接数已到上限 {}, 拒绝新连接", impl->config.maxConnections);
+            XX_LOGW("[tcp] connection limit {} reached, rejecting new connections", impl->config.maxConnections);
             utilxx_base::AsioErrorCode ignored;
             socket.close(ignored);
             continue;
@@ -370,9 +370,9 @@ asio::awaitable<void> acceptLoop(std::shared_ptr<TcpServer::Impl> impl) {
                 } catch (const std::exception& e) {
                     std::string reason{e.what()};
                     utilxx_base::autoConvertToUtf8WithFix(reason);
-                    XX_LOGW("[tcp] 连接处理异常: {}", reason);
+                    XX_LOGW("[tcp] connection handler threw: {}", reason);
                 } catch (...) {
-                    XX_LOGW("[tcp] 连接处理未知异常");
+                    XX_LOGW("[tcp] connection handler threw an unknown exception");
                 }
                 conn->abort();
                 keep->forget(conn);

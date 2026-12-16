@@ -920,7 +920,7 @@ struct NetHub::Impl : std::enable_shared_from_this<NetHub::Impl> {
       } catch (const std::exception &e) {
         std::string reason{e.what()};
         utilxx_base::autoConvertToUtf8WithFix(reason);
-        XX_LOGW("[utilxx] 网络线程任务异常: {}", reason);
+        XX_LOGW("[utilxx] network thread task threw: {}", reason);
       }
       slot->set();
     });
@@ -3113,10 +3113,10 @@ void UdpChannel::startRead() {
         } catch (const std::exception &e) {
           std::string reason{e.what()};
           utilxx_base::autoConvertToUtf8WithFix(reason);
-          XX_LOGW("[utilxx] 属主 `{}` 的 UDP 通道 `{}` 收包循环退出: {}",
+          XX_LOGW("[utilxx] owner `{}` UDP channel `{}` receive loop exited: {}",
                   self->owner, self->id, reason);
         } catch (...) {
-          XX_LOGW("[utilxx] 属主 `{}` 的 UDP 通道 `{}` 收包循环异常退出",
+          XX_LOGW("[utilxx] owner `{}` UDP channel `{}` receive loop exited with an exception",
                   self->owner, self->id);
         }
       });
@@ -3136,7 +3136,7 @@ asio::awaitable<void> UdpChannel::readLoop() {
         co_return;
       }
       if (++failures >= 8) {
-        XX_LOGW("[utilxx] 属主 `{}` 的 UDP 通道 `{}` 连续收包失败: {}", owner,
+        XX_LOGW("[utilxx] owner `{}` UDP channel `{}` repeated receive failures: {}", owner,
                 id, got.error());
         co_return;
       }
@@ -4256,10 +4256,10 @@ void NetHub::Impl::startThread() {
     } catch (const std::exception &e) {
       std::string reason{e.what()};
       utilxx_base::autoConvertToUtf8WithFix(reason);
-      XX_LOGE("[utilxx] 属主网络线程退出: {}", reason);
+      XX_LOGE("[utilxx] owner network thread exited: {}", reason);
     }
   });
-  XX_LOGI("[utilxx] 属主网络线程已启动");
+  XX_LOGI("[utilxx] owner network thread started");
 }
 
 void NetHub::Impl::stopThread() {
@@ -4281,7 +4281,7 @@ void NetHub::Impl::stopThread() {
   if (thread.joinable()) {
     thread.join();
   }
-  XX_LOGI("[utilxx] 属主网络线程已停止");
+  XX_LOGI("[utilxx] owner network thread stopped");
 }
 
 /* ==================== 对外入口 ==================== */

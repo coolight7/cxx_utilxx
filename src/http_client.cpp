@@ -1262,7 +1262,7 @@ std::string HttpClient::resolveRedirectUrl(
     if (location.find("://") != std::string_view::npos) {
         return std::string(location);
     }
-    // Protocol-relative URL: //host/path -> scheme://host/path
+    // 不带协议的 URL: //host/path -> scheme://host/path
     if (location.starts_with("//")) {
         auto schemeEnd = originalUrl.find("://");
         if (schemeEnd != std::string_view::npos) {

@@ -37,7 +37,7 @@ int loadSystemRoots(X509_STORE* store) {
     }
     HCERTSTORE raw = ::CertOpenSystemStoreW(0, L"ROOT");
     if (!raw) {
-        XX_LOGW("[utilxx] 打不开 Windows 根证书库 (错误 {})", ::GetLastError());
+        XX_LOGW("[utilxx] cannot open the Windows root certificate store (error {})", ::GetLastError());
         return 0;
     }
     int            added   = 0;
@@ -105,7 +105,7 @@ void loadTrustStore(asio::ssl::context& ctx) {
     ::ERR_clear_error();
     X509_STORE* store = ::SSL_CTX_get_cert_store(ctx.native_handle());
     if (loadSystemRoots(store) == 0) {
-        XX_LOGW("[utilxx] 没有加载到平台根证书, https 站点很可能校验失败");
+        XX_LOGW("[utilxx] no platform root certificates loaded, https sites will likely fail verification");
     }
 }
 
