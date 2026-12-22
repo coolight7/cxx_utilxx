@@ -9,6 +9,7 @@
 #include "utilxx/export.h"
 #include "utilxx/http_error.h"
 #include "utilxx/http_header.h"
+#include "utilxx/cancel.h"
 #include "utilxx_base/asio_error.h"
 #include "utilxx_base/json.h"
 #include "utilxx_base/log.h"
@@ -144,6 +145,14 @@ struct RequestConfig {
     /// - 0 表示不等（旧行为, 连接直接关掉）;
     /// - 仅对 `keepAlive = true` 的请求生效。
     std::chrono::milliseconds sseFinishGrace = std::chrono::seconds{1};
+
+    /// 外部取消令牌 (为空 = 不响应外部取消)
+    ///
+    /// 取消后本次请求进行中的建连 / 发送 / 读取立即结束, 抛出
+    /// [utilxx::CanceledException] (控制流异常, 由上层按取消处理, 不算请求失败)。
+    /// 库内部为每次请求 fork 子令牌并绑定本次请求的执行器, 不会占用或改写调用方
+    /// 令牌自己的取消槽, 同一令牌可同时用于多个请求。
+    utilxx::CancelTokenPtr cancelToken;
 };
 
 class UTILXX_API HttpClient {
@@ -208,6 +217,17 @@ private:
     static std::string buildHostHeader(const ParsedUrl& parsed);
 
     static inline std::atomic<bool> sslVerifyEnabled_{false};
+
+    /// 执行一次请求 (重定向循环 + 连接池); 取消令牌的子令牌与协程绑定在
+    /// [requestAsync] 里完成, 这里只按传入的配置执行
+    static asio::awaitable<std::expected<HttpResponse, std::string>> requestAsyncImpl(
+        std::string_view     method,
+        std::string_view     url,
+        std::string_view     body,
+        std::string_view     contentType,
+        const HeaderMap&     extraHeaders,
+        const RequestConfig& config
+    );
 
 public:
 

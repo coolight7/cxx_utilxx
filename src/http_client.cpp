@@ -17,6 +17,7 @@
 #include "utilxx_base/version.h"
 #include "html2md/html2md.h"
 #include <asio/as_tuple.hpp>
+#include <asio/bind_cancellation_slot.hpp>
 #include <asio/co_spawn.hpp>
 #include <asio/detached.hpp>
 #include <asio/execution/context.hpp>
@@ -1442,6 +1443,50 @@ std::chrono::seconds HttpClient::calcTimeoutBySize(size_t bodyBytes) {
 }
 
 asio::awaitable<std::expected<HttpResponse, std::string>> HttpClient::requestAsync(
+    std::string_view     method,
+    std::string_view     url,
+    std::string_view     body,
+    std::string_view     contentType,
+    const HeaderMap&     extraHeaders,
+    const RequestConfig& config
+) {
+    if (!config.cancelToken) {
+        co_return co_await requestAsyncImpl(method, url, body, contentType, extraHeaders, config);
+    }
+
+    // 外部取消: 先看是否已取消, 再 fork 子令牌并绑定本次协程的执行器 (令牌约定:
+    // cancel() 把取消信号投到已绑定的执行器上), 然后在绑定了子令牌取消槽的协程里跑
+    // 整个请求 —— 取消时进行中的建连 / 发送 / 读取立即中断, 不必等响应结束或超时
+    if (config.cancelToken->isCanceled()) {
+        throw utilxx::CanceledException("http request canceled");
+    }
+    auto executor = co_await asio::this_coro::executor;
+    auto cancel   = config.cancelToken->fork();
+    cancel->bindExecutor(executor);
+    try {
+        auto result = co_await asio::co_spawn(
+            executor,
+            requestAsyncImpl(method, url, body, contentType, extraHeaders, config),
+            asio::bind_cancellation_slot(cancel->slot(), asio::use_awaitable)
+        );
+        if (cancel->isCanceled()) {
+            // 取消与响应完成同时发生: 仍按取消处理, 不把结果交给上层继续使用
+            throw utilxx::CanceledException("http request canceled");
+        }
+        co_return result;
+    } catch (const utilxx::CanceledException&) {
+        throw;
+    } catch (...) {
+        // 取消引起的中断 (operation_aborted 或建连阶段包装后的错误): 统一换成取消
+        // 异常向上传播, 由上层按控制流处理 (不会被当成普通请求失败进入重试)
+        if (cancel->isCanceled()) {
+            throw utilxx::CanceledException("http request canceled");
+        }
+        throw;
+    }
+}
+
+asio::awaitable<std::expected<HttpResponse, std::string>> HttpClient::requestAsyncImpl(
     std::string_view     method,
     std::string_view     url,
     std::string_view     body,
